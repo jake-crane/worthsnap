@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import DescriptionCombobox from '../components/DescriptionCombobox'
-import { readSaved, useConnection } from '../lib/offline'
+import { getFresh, readOnHand } from '../lib/data'
+import { useConnection } from '../lib/offline'
 import type { SnapshotDetail, SnapshotSummary } from '../types'
 
 interface Row {
@@ -53,15 +54,15 @@ function rowsFromDraft(draft: Draft): Row[] {
 
 type Get = <T>(path: string) => Promise<T>
 
-/** Reads the copy saved on this device; rejects if there isn't one. */
+/** Reads the copy kept on this device; rejects if there isn't one. */
 const getSaved: Get = async <T,>(path: string) => {
-  const saved = await readSaved<T>(`/api${path}`)
+  const saved = await readOnHand<T>(path)
   if (saved === null) throw new Error(`${path} isn't saved on this device`)
   return saved
 }
 
 /** Autocomplete options, plus rows pre-filled from the latest snapshot. */
-async function fetchPrefill(get: Get = api.get): Promise<{ descriptions: string[]; rows: Row[] }> {
+async function fetchPrefill(get: Get = getFresh): Promise<{ descriptions: string[]; rows: Row[] }> {
   const [summaries, descriptions] = await Promise.all([
     get<SnapshotSummary[]>('/snapshots'),
     get<string[]>('/descriptions'),
@@ -110,8 +111,7 @@ export default function NewSnapshot() {
       getSaved<string[]>('/descriptions')
         .then((saved) => !fresh && setDescriptions(saved))
         .catch(() => {})
-      api
-        .get<string[]>('/descriptions')
+      getFresh<string[]>('/descriptions')
         .then((d) => {
           fresh = true
           setDescriptions(d)

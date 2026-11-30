@@ -9,6 +9,10 @@ export const API_CACHE = 'worthsnap-api' // must match public/sw.js
 const OFFLINE_HEADER = 'X-WorthSnap-Offline'
 const SAVED_AT_HEADER = 'X-WorthSnap-Saved-At'
 const RECONNECT_CHECK_MS = 15_000
+// iPhones often fail the first request or two right after an app is opened,
+// while the network wakes up. Check again quickly so that doesn't look like
+// being offline (the banner itself waits a few seconds before appearing).
+const FIRST_RECHECK_MS = 2_000
 
 /** Thrown when there's no connection and no saved copy of what was asked for. */
 export class OfflineError extends Error {
@@ -44,8 +48,10 @@ function setState(patch: Partial<ConnectionState>) {
   state = next
   listeners.forEach((listener) => listener())
 
-  // While offline, check now and then whether the server is back.
+  // While offline, check now and then whether the server is back: soon after
+  // going offline, then every RECONNECT_CHECK_MS.
   if (state.offline && !reconnectTimer) {
+    setTimeout(checkServer, FIRST_RECHECK_MS)
     reconnectTimer = setInterval(checkServer, RECONNECT_CHECK_MS)
   } else if (!state.offline && reconnectTimer) {
     clearInterval(reconnectTimer)
@@ -141,12 +147,17 @@ export function useConnection(): ConnectionState {
   return useSyncExternalStore(subscribe, () => state)
 }
 
-/** Removes this account's data from the device (on sign-out). */
-export async function clearOfflineData() {
+/**
+ * Removes this account's data from the device. 'all' (sign-out) also removes
+ * the New snapshot draft; 'data' (the session ended) keeps it, so signing back
+ * in doesn't lose what was being typed.
+ */
+export async function clearOfflineData(scope: 'all' | 'data' = 'all') {
   if ('caches' in window) await caches.delete(API_CACHE).catch(() => false)
+  const prefix = scope === 'all' ? 'worthsnap:' : 'worthsnap:data:'
   try {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith('worthsnap:')) localStorage.removeItem(key)
+      if (key.startsWith(prefix)) localStorage.removeItem(key)
     }
   } catch {
     // Storage unavailable: nothing saved there.

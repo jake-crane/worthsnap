@@ -2,23 +2,21 @@
 // without a connection.
 //
 // - The app shell (index.html and the hashed files under /assets/) is the
-//   same for everyone. It's saved on install and refreshed on each online
-//   page load. Offline, every page load gets the saved shell.
-// - GET /api/* responses are your data. They go to the network first and a
-//   copy of each good response is saved. With no network (or none within
-//   API_TIMEOUT_MS when a copy exists), the saved copy is returned with an
-//   X-WorthSnap-Offline header so the app can say it's showing saved data.
-//   The app reads saved copies itself to show them right away (see
-//   src/lib/data.ts), so a slow server isn't treated as being offline: the
-//   timeout is only there for connections that hang.
+//   same for everyone. Page loads get the saved shell straight away, so the
+//   app opens without waiting for the network. A fresh copy is fetched at
+//   the same time and saved for next launch, so a deploy shows up on the
+//   launch after it's first fetched.
+// - GET /api/* responses are your data. They go to the network, and a copy
+//   of each good response is saved. Only if the network fails is the saved
+//   copy returned, with an X-WorthSnap-Offline header so the app can say
+//   it's showing saved data. A slow answer is waited for, however long it
+//   takes: the app already shows the data it keeps on the device (see
+//   src/lib/data.ts), so a server that's waking up isn't "offline".
 // - Sign-in, sign-out and anything that isn't a GET are left alone.
 
 const SHELL_CACHE = "worthsnap-shell";
 const API_CACHE = "worthsnap-api"; // also in src/lib/offline.ts
 const SHELL_KEY = "/index.html";
-const SHELL_TIMEOUT_MS = 4000;
-// Long enough for the server to wake up from a cold start.
-const API_TIMEOUT_MS = 30000;
 const MAX_ASSETS = 150;
 
 const SAVED_AT_HEADER = "X-WorthSnap-Saved-At";
@@ -56,26 +54,30 @@ self.addEventListener("fetch", (event) => {
   } else if (path.startsWith("/assets/")) {
     event.respondWith(assetCacheFirst(request));
   } else if (request.mode === "navigate") {
-    event.respondWith(shellNetworkFirst(event));
+    event.respondWith(shellCacheFirst(event));
   }
 });
 
 // ---- App shell ----------------------------------------------------------
 
-async function shellNetworkFirst(event) {
+async function shellCacheFirst(event) {
+  // Always refresh the saved shell in the background, for next launch.
+  const network = fetch(event.request);
+  const saving = network
+    .then((res) => (isShell(res) ? saveShell(res.clone()) : undefined))
+    .catch(() => {});
+  event.waitUntil(saving);
+
   const saved = await caches
     .open(SHELL_CACHE)
     .then((cache) => cache.match(SHELL_KEY, { ignoreVary: true }));
+  if (saved) return saved;
 
-  const response = await networkOrTimeout(
-    event,
-    fetch(event.request),
-    saved ? SHELL_TIMEOUT_MS : undefined,
-    (res) => (isShell(res) ? saveShell(res) : undefined),
-  );
-  if (response) return response;
-
-  return saved ?? offlineFallback();
+  try {
+    return await network;
+  } catch {
+    return offlineFallback();
+  }
 }
 
 function isShell(response) {
@@ -143,13 +145,15 @@ async function apiNetworkFirst(event) {
   const cache = await caches.open(API_CACHE);
   const saved = await cache.match(request, { ignoreVary: true });
 
-  const response = await networkOrTimeout(
-    event,
-    fetch(request),
-    saved ? API_TIMEOUT_MS : undefined,
-    (res) => saveApiResponse(cache, request, res),
+  const network = fetch(request);
+  event.waitUntil(
+    network.then((res) => saveApiResponse(cache, request, res.clone())).catch(() => {}),
   );
-  if (response) return response;
+  try {
+    return await network;
+  } catch {
+    // The network failed: fall through to the saved copy.
+  }
 
   if (saved) {
     const headers = new Headers(saved.headers);
@@ -177,27 +181,6 @@ async function saveApiResponse(cache, request, response) {
 }
 
 // ---- Helpers ------------------------------------------------------------
-
-/**
- * Resolves with the network response, or undefined if the network failed,
- * or took longer than `timeoutMs` (pass undefined to wait as long as it
- * takes). Either way, a network response that arrives is handed to `save`.
- */
-async function networkOrTimeout(event, network, timeoutMs, save) {
-  const saving = network.then((res) => save(res.clone())).catch(() => {});
-  event.waitUntil(saving);
-  try {
-    return timeoutMs === undefined
-      ? await network
-      : await Promise.race([network, timeout(timeoutMs)]);
-  } catch {
-    return undefined;
-  }
-}
-
-function timeout(ms) {
-  return new Promise((resolve) => setTimeout(() => resolve(undefined), ms));
-}
 
 function offlineFallback() {
   const html = `<!doctype html>

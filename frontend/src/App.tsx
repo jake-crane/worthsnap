@@ -5,7 +5,7 @@ import Snapshots from './pages/Snapshots'
 import NewSnapshot from './pages/NewSnapshot'
 import SnapshotDetail from './pages/SnapshotDetail'
 import Login from './pages/Login'
-import { fetchCurrentUser, logout, type CurrentUser } from './lib/auth'
+import { fetchCurrentUser, logout, savedCurrentUser, type CurrentUser } from './lib/auth'
 import { beginRefresh, OfflineError, readSaved, useConnection } from './lib/offline'
 import { formatDateTime } from './lib/format'
 
@@ -19,9 +19,11 @@ function OfflineBanner() {
   const { offline, savedAt } = useConnection()
   if (!offline) return null
   return (
+    // Fades in after 3 seconds. A failure right after launch is often just
+    // the phone's network waking up, and clears before then.
     <div
       role="status"
-      className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900"
+      className="animate-[appear_200ms_ease-out_3s_both] border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900"
     >
       <span className="font-medium">You're offline.</span>{' '}
       {savedAt
@@ -48,14 +50,27 @@ function RefreshingNote() {
   )
 }
 
-function OfflineScreen({ onRetry }: { onRetry: () => void }) {
+/**
+ * Shown when there's no account saved on this device and the server can't be
+ * reached: offline, or still failing after retrying while it wakes up.
+ */
+function UnreachableScreen({
+  reason,
+  onRetry,
+}: {
+  reason: 'offline' | 'unavailable'
+  onRetry: () => void
+}) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm space-y-4 rounded-lg border border-slate-200 bg-white p-8 text-center">
-        <h1 className="text-xl font-semibold text-slate-900">You're offline</h1>
+        <h1 className="text-xl font-semibold text-slate-900">
+          {reason === 'offline' ? "You're offline" : "Can't reach WorthSnap"}
+        </h1>
         <p className="text-sm text-slate-500">
-          Connect to the internet and sign in once. After that, WorthSnap opens without a
-          connection.
+          {reason === 'offline'
+            ? 'Connect to the internet and sign in once. After that, WorthSnap opens without a connection.'
+            : "The server isn't answering right now. Try again in a minute."}
         </p>
         <button
           type="button"
@@ -69,18 +84,25 @@ function OfflineScreen({ onRetry }: { onRetry: () => void }) {
   )
 }
 
+type UserState = CurrentUser | null | 'loading' | 'offline' | 'unavailable'
+
 export default function App() {
-  const [user, setUser] = useState<CurrentUser | null | 'loading' | 'offline'>('loading')
-  const { offline } = useConnection()
+  // Open with the account saved on this device, on the very first frame,
+  // rather than waiting for the server, which can be slow to wake up. The
+  // server's answer replaces it, or sends you to sign in if the session has
+  // ended.
+  const [user, setUser] = useState<UserState>(() => savedCurrentUser() ?? 'loading')
+  const { offline, reconnects } = useConnection()
 
   function loadUser() {
-    // Open with the account saved on this device rather than waiting for the
-    // server, which can be slow to wake up. The server's answer replaces it,
-    // or sends you to sign in if the session has ended.
     let answered = false
-    readSaved<CurrentUser>('/api/me').then((saved) => {
-      if (saved && !answered) setUser((u) => (u === 'loading' || u === 'offline' ? saved : u))
-    })
+    if (savedCurrentUser() === undefined) {
+      // Not kept on the device yet (say, saved by an older version): the
+      // service worker may still have a copy.
+      readSaved<CurrentUser>('/api/me').then((saved) => {
+        if (saved && !answered) setUser((u) => (typeof u === 'string' ? saved : u))
+      })
+    }
     const endRefresh = beginRefresh()
     fetchCurrentUser()
       .then((fresh) => {
@@ -89,17 +111,21 @@ export default function App() {
       })
       .catch((e) =>
         setUser((u) =>
-          typeof u === 'object' && u !== null ? u : e instanceof OfflineError ? 'offline' : null,
+          typeof u === 'object' && u !== null
+            ? u // Keep showing the saved account; the banner explains if offline.
+            : e instanceof OfflineError
+              ? 'offline'
+              : 'unavailable',
         ),
       )
       .finally(endRefresh)
   }
 
-  useEffect(loadUser, [])
+  // Check on launch, and again whenever the connection comes back.
+  useEffect(loadUser, [reconnects])
 
   if (user === 'loading') {
-    // Normally replaced by the saved account within milliseconds. Only seen
-    // on a first visit, before anything is saved on the device.
+    // Only seen on a first visit, before anything is kept on the device.
     return (
       <div className="animate-[appear_200ms_ease-out_500ms_both] p-8 text-center text-slate-500">
         Loading…
@@ -107,8 +133,8 @@ export default function App() {
     )
   }
 
-  if (user === 'offline') {
-    return <OfflineScreen onRetry={loadUser} />
+  if (user === 'offline' || user === 'unavailable') {
+    return <UnreachableScreen reason={user} onRetry={loadUser} />
   }
 
   if (user === null) {
