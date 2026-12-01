@@ -1,9 +1,21 @@
+import { lastSignedOut } from '../lib/auth'
+import { formatDateTime } from '../lib/format'
+
+const reasons: Record<string, string> = {
+  'no-cookie': "this device didn't send its sign-in cookie",
+  'unknown-session': 'the server no longer had your session',
+  'not-signed-in': "the server's session wasn't signed in",
+}
+
 const providers = [
   { id: 'google', label: 'Continue with Google' },
   { id: 'github', label: 'Continue with GitHub' },
 ]
 
 export default function Login() {
+  // Helps track down unexpected sign-outs. Only set when the server signed
+  // out an account this device had been using.
+  const signedOut = lastSignedOut()
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm space-y-6 rounded-lg border border-slate-200 bg-white p-8 text-center">
@@ -22,6 +34,12 @@ export default function Login() {
             </a>
           ))}
         </div>
+        {signedOut && (
+          <p className="text-xs text-slate-400">
+            Signed out {formatDateTime(signedOut.at)}:{' '}
+            {(signedOut.reason && reasons[signedOut.reason]) ?? 'the server said you were signed out'}.
+          </p>
+        )}
       </div>
     </div>
   )
