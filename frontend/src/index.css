@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Only used on the sign-in page, so browsers only download it there. */
+@font-face {
+  font-family: 'Gabarito';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./assets/fonts/gabarito-latin.woff2') format('woff2');
+}
+
+@theme {
+  --font-display: 'Gabarito', ui-sans-serif, system-ui, sans-serif;
+  /* The app icon's green. */
+  --color-emerald-brand: #10b981;
+}
+
 /* Hide the native up/down spinner on number inputs. */
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
@@ -17,5 +32,16 @@ input[type='number'] {
   }
   to {
     opacity: 1;
+  }
+}
+
+/* Uncovers the sign-in page's line from left to right. The negative insets
+   leave room for the stroke and dots, which spill past the edges. */
+@keyframes draw-line {
+  from {
+    clip-path: inset(-20px 100% -20px -20px);
+  }
+  to {
+    clip-path: inset(-20px -20px -20px -20px);
   }
 }
