@@ -7,14 +7,14 @@ import type { SnapshotDetail as SnapshotDetailType } from '../types'
 function LineItemRow({ item }: { item: SnapshotDetailType['lineItems'][number] }) {
   return (
     <tr className="border-t border-slate-100">
-      <td className="px-4 py-3 font-medium text-slate-900">{item.description}</td>
-      <td className="px-4 py-3 text-right text-slate-900">
+      <td className="px-2 py-3 first:pl-4 last:pr-4 sm:px-4 font-medium text-slate-900">{item.description}</td>
+      <td className="px-2 py-3 first:pl-4 last:pr-4 sm:px-4 text-right text-slate-900">
         {formatCurrency(item.amount)}
       </td>
-      <td className={`px-4 py-3 text-right ${changeColorClass(item.change)}`}>
+      <td className={`px-2 py-3 first:pl-4 last:pr-4 sm:px-4 text-right ${changeColorClass(item.change)}`}>
         {formatChange(item.change)}
       </td>
-      <td className={`px-4 py-3 text-right ${changeColorClass(item.change)}`}>
+      <td className={`px-2 py-3 first:pl-4 last:pr-4 sm:px-4 text-right ${changeColorClass(item.change)}`}>
         {formatPercent(item.percentChange)}
       </td>
     </tr>
@@ -55,14 +55,14 @@ export default function SnapshotDetail() {
       </div>
 
       {snapshot.lineItems.length > 0 && (
-        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-left text-slate-500">
               <tr>
-                <th className="px-4 py-2 font-medium">Description</th>
-                <th className="px-4 py-2 text-right font-medium">Amount</th>
-                <th className="px-4 py-2 text-right font-medium">Change</th>
-                <th className="px-4 py-2 text-right font-medium">% Change</th>
+                <th className="px-2 py-2 whitespace-nowrap first:pl-4 last:pr-4 sm:px-4 font-medium">Description</th>
+                <th className="px-2 py-2 whitespace-nowrap first:pl-4 last:pr-4 sm:px-4 text-right font-medium">Amount</th>
+                <th className="px-2 py-2 whitespace-nowrap first:pl-4 last:pr-4 sm:px-4 text-right font-medium">Change</th>
+                <th className="px-2 py-2 whitespace-nowrap first:pl-4 last:pr-4 sm:px-4 text-right font-medium">% Change</th>
               </tr>
             </thead>
             <tbody>

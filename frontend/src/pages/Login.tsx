@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { lastSignedOut } from '../lib/auth'
 import { formatDateTime } from '../lib/format'
+import { useThemeColor } from '../lib/themeColor'
 
 const reasons: Record<string, string> = {
   'no-cookie': "this device didn't send its sign-in cookie",
@@ -90,19 +92,6 @@ function WorthLine({ points, className }: { points: Point[]; className: string }
   )
 }
 
-/** Colors the browser's own bar to match the page while it's showing. */
-function useThemeColor(color: string) {
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    if (!meta) return
-    const before = meta.content
-    meta.content = color
-    return () => {
-      meta.content = before
-    }
-  }, [color])
-}
-
 export default function Login() {
   // Helps track down unexpected sign-outs. Only set when the server signed
   // out an account this device had been using.
@@ -120,6 +109,11 @@ export default function Login() {
 
   useThemeColor('#10b981')
 
+  // The home page may have been scrolled down when this one was opened.
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
+
   return (
     <div className="relative isolate flex min-h-dvh flex-col bg-white text-slate-900 xl:min-h-[max(100dvh,45rem)] xl:justify-between xl:bg-emerald-brand">
       {/* iOS 26 colors the status bar from a fixed element at the top. */}
@@ -127,7 +121,13 @@ export default function Login() {
       <WorthLine points={widePoints} className="absolute inset-0 -z-10 hidden xl:block" />
 
       <header className="flex grow flex-col bg-emerald-brand px-6 pt-8 sm:px-10 xl:grow-0 xl:bg-transparent xl:px-16 xl:pt-12">
-        <p className="font-display text-2xl font-bold tracking-tight">WorthSnap</p>
+        <Link
+          to="/"
+          state={{ showHome: true }}
+          className="self-start font-display text-2xl font-bold tracking-tight focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-slate-900"
+        >
+          WorthSnap
+        </Link>
         {/* Lines get shorter going down, out of the way of the rising line. */}
         <h1 className="mt-auto pt-10 font-display text-[clamp(2.25rem,min(12.5vw,9vh),5.5rem)] leading-[0.95] font-extrabold tracking-[-0.03em] xl:mt-0 xl:pt-[7vh] xl:text-[clamp(4rem,7vw,8rem)]">
           <span className="block">Your net worth, </span>
@@ -165,9 +165,6 @@ export default function Login() {
             </a>
           ))}
         </div>
-        <p className="mt-4 text-sm text-slate-600">
-          New here? Continuing creates your account.
-        </p>
         <p role="status" className="sr-only">
           {opening && `Opening ${providers.find((p) => p.id === opening)?.name}…`}
         </p>

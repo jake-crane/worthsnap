@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import Dashboard from './pages/Dashboard'
 import Snapshots from './pages/Snapshots'
 import NewSnapshot from './pages/NewSnapshot'
 import SnapshotDetail from './pages/SnapshotDetail'
+import Home from './pages/Home'
 import Login from './pages/Login'
-import { fetchCurrentUser, logout, savedCurrentUser, type CurrentUser } from './lib/auth'
+import {
+  fetchCurrentUser,
+  lastSignedOut,
+  logout,
+  savedCurrentUser,
+  type CurrentUser,
+} from './lib/auth'
 import { beginRefresh, OfflineError, readSaved, useConnection } from './lib/offline'
 import { formatDateTime } from './lib/format'
 
@@ -84,6 +91,21 @@ function UnreachableScreen({
   )
 }
 
+function SignedOutPages() {
+  // Someone the server signed out already knows what WorthSnap is, so opening
+  // it goes to the sign-in page, which says why. The logo there still leads
+  // to the home page.
+  const { state } = useLocation()
+  const skipHome = lastSignedOut() !== null && !state?.showHome
+  return (
+    <Routes>
+      <Route path="/" element={skipHome ? <Navigate to="/sign-in" replace /> : <Home />} />
+      {/* /sign-in, and any page that needs an account. */}
+      <Route path="*" element={<Login />} />
+    </Routes>
+  )
+}
+
 type UserState = CurrentUser | null | 'loading' | 'offline' | 'unavailable'
 
 export default function App() {
@@ -138,7 +160,7 @@ export default function App() {
   }
 
   if (user === null) {
-    return <Login />
+    return <SignedOutPages />
   }
 
   return (
@@ -195,6 +217,7 @@ export default function App() {
       <main className="mx-auto max-w-5xl px-4 py-8">
         <Routes>
           <Route path="/" element={<Dashboard />} />
+          <Route path="/sign-in" element={<Navigate to="/" replace />} />
           <Route path="/snapshots" element={<Snapshots />} />
           <Route path="/snapshots/new" element={<NewSnapshot />} />
           <Route path="/snapshots/:id" element={<SnapshotDetail />} />

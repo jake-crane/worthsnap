@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Only used on the sign-in page, so browsers only download it there. */
+/* Only used on the home and sign-in pages, so browsers only download it there. */
 @font-face {
   font-family: 'Gabarito';
   font-style: normal;
@@ -13,6 +13,13 @@
   --font-display: 'Gabarito', ui-sans-serif, system-ui, sans-serif;
   /* The app icon's green. */
   --color-emerald-brand: #10b981;
+}
+
+/* Safari on iPhone shows the page's own background behind its address bar and
+   when you scroll past the end, so it has to match the home page's green. */
+html:has([data-page='home']),
+html:has([data-page='home']) body {
+  background-color: var(--color-emerald-brand);
 }
 
 /* Hide the native up/down spinner on number inputs. */
