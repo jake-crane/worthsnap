@@ -9,6 +9,6 @@ RUN ./mvnw -B package -DskipTests
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 COPY --from=build /app/target/*.jar app.jar
-# Cloud Run sets PORT itself; this just documents the default for other hosts.
+# The default port. Set PORT to change it.
 EXPOSE 8081
 ENTRYPOINT ["java", "-jar", "app.jar"]

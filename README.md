@@ -80,7 +80,5 @@ any service worker left over from a preview on the same port.
 
 ## Notes
 
-- No authentication yet — single-user MVP by design.
-- Designed to run locally for now; the backend has no AWS-specific code yet,
-  but the container-friendly Postgres setup and stateless Spring Boot service
-  are meant to translate cleanly to RDS + ECS/Fargate (or similar) later.
+- Self-hosted with Docker. Set `APP_BASE_URL` on the backend to the address
+  people open in their browser, because sign-in redirects are built from it.

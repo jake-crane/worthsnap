@@ -13,8 +13,8 @@ import { beginRefresh, OfflineError, readSaved, useConnection } from './offline'
 // service worker's saved copies (Cache Storage) are the fallback.
 
 const STORE_PREFIX = 'worthsnap:data:' // cleared on sign-out with other worthsnap: keys
-// While the server is waking up, Cloud Run or the Vercel proxy can answer
-// with a 5xx. Keep trying for about a minute before giving up.
+// While the server is starting, the proxy in front of it can answer with a
+// 5xx. Keep trying for about a minute before giving up.
 const WAKE_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000]
 
 /** The latest data per API path in this session. */

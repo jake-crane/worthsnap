@@ -2,8 +2,8 @@
 
 How WorthSnap behaves when the server is slow to wake up or there's no
 connection. WorthSnap is installed on phones as a Home Screen web app (PWA),
-and the backend runs on Cloud Run, which can take several seconds to start
-after being idle. Both cases need to feel fast and honest.
+and the self-hosted backend takes several seconds to start after a restart or
+an update. Both cases need to feel fast and honest.
 
 The code lives in:
 
