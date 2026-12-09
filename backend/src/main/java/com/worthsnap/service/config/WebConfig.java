@@ -6,8 +6,8 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 // Not load-bearing for the deployed app: frontend and backend are meant to appear same-origin
-// to the browser via a proxy (Vite's, see frontend/vite.config.ts), so browser calls to /api/**
-// never actually cross origins. This just keeps direct-to-backend calls (e.g. manual
+// to the browser via a proxy (Vite in dev, nginx in Docker), so browser calls to /api/** never
+// actually cross origins. This just keeps direct-to-backend calls (e.g. manual
 // testing) working from the real frontend origin instead of a stale hardcoded dev value.
 @Configuration
 public class WebConfig implements WebMvcConfigurer {

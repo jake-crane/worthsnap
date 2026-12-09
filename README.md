@@ -8,30 +8,96 @@ changed since the last snapshot.
 
 - **Frontend**: React + Vite + TypeScript + Tailwind CSS (`frontend/`)
 - **Backend**: Spring Boot 4 (Java 21, Maven) (`backend/`)
-- **Database**: PostgreSQL, run locally via Docker Compose, schema managed by Flyway
+- **Database**: PostgreSQL, schema managed by Flyway
+- **Hosting**: Docker Compose, with nginx serving the built frontend
 
-## Running locally
+## Running the app
 
-### 1. Start Postgres
+You need Docker with Docker Compose, and an OAuth app from Google, GitHub or
+both, because people sign in with those accounts.
+
+### 1. Choose the address
 
 ```
-docker compose up -d
+cp .env.example .env
 ```
 
-This starts Postgres on `localhost:5432` with database/user/password all set
-to `worthsnap` (see `docker-compose.yml`).
+Set `APP_BASE_URL` in `.env` to the address you'll open in the browser, such
+as `https://worthsnap.example.com`. For trying it on your own machine, leave it
+as `http://localhost:5173`.
 
-### 2. Start the backend
+### 2. Set up sign-in
+
+Create an OAuth app with each provider you want, and give it this redirect
+URL, starting with your `APP_BASE_URL`:
+
+| Provider | Where | Redirect URL |
+| --- | --- | --- |
+| Google | Cloud Console → APIs & Services → Credentials | `<APP_BASE_URL>/login/oauth2/code/google` |
+| GitHub | Settings → Developer settings → OAuth Apps | `<APP_BASE_URL>/login/oauth2/code/github` |
+
+Google only accepts `https` addresses with a domain name, apart from
+`localhost`.
+
+Then put the client IDs and secrets in `backend/secrets.properties`. If you
+only use one provider, delete the other's two lines. (Its button still shows on
+the sign-in page, but won't work.)
+
+```
+cp backend/secrets.properties.example backend/secrets.properties
+```
+
+Git ignores both `.env` and `secrets.properties`.
+
+### 3. Start it
+
+```
+docker compose up -d --build
+```
+
+This builds and starts Postgres, the backend and the frontend, and sets up the
+database. The app is on port 5173. To use your own domain, point a reverse
+proxy or tunnel that handles `https` at that port.
+
+The containers start again by themselves after a reboot, unless you stopped
+them.
+
+### Everyday commands
+
+| To | Run |
+| --- | --- |
+| Update to the latest code | `git pull && docker compose up -d --build` |
+| Apply a change to `.env` | `docker compose up -d` |
+| Apply a change to `secrets.properties` | `docker compose up -d --force-recreate backend` |
+| See what's running | `docker compose ps` |
+| Follow the backend's logs | `docker compose logs -f backend` |
+| Stop the app | `docker compose down` |
+| Back up the database | `docker compose exec -T postgres pg_dump -U worthsnap worthsnap > backup.sql` |
+
+Your data is in a Docker volume, which `docker compose down` keeps.
+**`docker compose down -v` deletes it.**
+
+## Developing
+
+Run Postgres in Docker and the rest directly, so that code changes show up
+without rebuilding images. You need Java 21 and Node 22. If the whole app is
+running in Docker, stop it first with `docker compose down`, because the
+frontend uses the same port.
+
+```
+docker compose up -d postgres
+```
+
+Postgres is on `localhost:5432`, with the database, user and password all set
+to `worthsnap`.
 
 ```
 cd backend
 ./mvnw spring-boot:run
 ```
 
-Runs on `http://localhost:8081`. Flyway migrations in
-`src/main/resources/db/migration` run automatically on startup.
-
-### 3. Start the frontend
+The backend is on `http://localhost:8081`. Flyway migrations in
+`src/main/resources/db/migration` run when it starts.
 
 ```
 cd frontend
@@ -39,7 +105,7 @@ npm install
 npm run dev
 ```
 
-Runs on `http://localhost:5173`. API calls to `/api/*` are proxied to the
+Open `http://localhost:5173`. Vite passes API and sign-in requests to the
 backend (see `vite.config.ts`).
 
 ## Data model
@@ -77,8 +143,3 @@ The service worker only registers in production builds. To try it locally,
 run `npm run build` and `npm run preview -- --port 5173` in `frontend/`
 (port 5173 so sign-in redirects still match). In development, the app removes
 any service worker left over from a preview on the same port.
-
-## Notes
-
-- Self-hosted with Docker. Set `APP_BASE_URL` on the backend to the address
-  people open in their browser, because sign-in redirects are built from it.

@@ -1,12 +1,15 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: worthsnap
       POSTGRES_USER: worthsnap
       POSTGRES_PASSWORD: worthsnap
     ports:
-      - "5432:5432"
+      # For running the backend outside Docker. This machine only, because the
+      # password is public.
+      - "127.0.0.1:5432:5432"
     volumes:
       - worthsnap_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -14,6 +17,40 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/worthsnap
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:5173}
+    volumes:
+      - type: bind
+        source: ./backend/secrets.properties
+        target: /app/secrets.properties
+        read_only: true
+        bind:
+          # Fail if the file is missing, instead of making a folder there.
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # Answers 401 when signed out, so any HTTP answer counts as healthy.
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://localhost:8081/api/me"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   worthsnap_pgdata:
